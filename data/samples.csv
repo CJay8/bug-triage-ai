@@ -1,0 +1,9 @@
+id,title,description
+1,Upload crash,"App crashes when uploading images larger than 5MB after latest release. Users report data loss after crash."
+2,Slow checkout,"Checkout flow is slow and often times out under load. Latency spikes to >3s."
+3,Token leak,"Potential SQL injection on login endpoint causing token leak."
+4,API mismatch,"API returns 500 when optional field is missing; docs are outdated."
+5,UI typo,"Minor typo and spacing issues on settings page; buttons slightly misaligned."
+6,DB deadlock,"Database migration causes occasional deadlocks in production under high concurrency."
+7,Accessibility labels,"Missing ARIA labels on main navigation; screen readers skip menu items."
+8,DevOps deploy,"Kubernetes deployment fails intermittently due to image pull backoff; rollout stuck."

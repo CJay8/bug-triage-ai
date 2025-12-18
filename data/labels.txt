@@ -1,0 +1,7 @@
+Security
+Backend
+Performance
+API
+Database
+UI/UX
+DevOps

@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pandas
+    
+    - name: Run unit tests (mock mode)
+      run: |
+        BUG_AI_MOCK=1 python -m unittest discover -s tests -p "test_*.py" -v
+    
+    - name: Run batch triage (mock mode)
+      run: |
+        BUG_AI_MOCK=1 python batch_triage.py data/samples.csv data/triaged_ci.csv --topk 3 --threshold 0.6
+        BUG_AI_MOCK=1 python batch_triage.py data/samples.csv data/triaged_ci.jsonl --format json --topk 3 --threshold 0.6
+    
+    - name: Verify outputs
+      run: |
+        test -f data/triaged_ci.csv
+        test -f data/triaged_ci.jsonl
+        echo "✅ All outputs generated successfully"
