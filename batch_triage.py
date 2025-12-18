@@ -6,52 +6,115 @@ from pathlib import Path
 
 from src.classifier import ZeroShotClassifier
 from src.categories import DEFAULT_LABELS, infer_priority
+from src.severity import estimate_severity
+from src.sentiment import SentimentAnalyzer
+from src.assignment import suggest_assignment, format_assignment
+from src.logging_config import setup_logging, get_logger
+
+# Setup logging
+logger = setup_logging(log_level=os.environ.get("LOG_LEVEL", "INFO"))
 
 
-def triage_dataframe(df: pd.DataFrame, topk: int = 3, threshold: float = 0.5, labels: Optional[List[str]] = None, hypothesis_template: str = "This issue is related to {}.") -> pd.DataFrame:
+def triage_dataframe(df: pd.DataFrame, topk: int = 3, threshold: float = 0.5, labels: Optional[List[str]] = None, hypothesis_template: str = "This issue is related to {}.", enable_advanced: bool = True) -> pd.DataFrame:
+    """Triage a dataframe of bugs with optional advanced features."""
+    logger.info(f"Starting batch triage for {len(df)} bugs")
+    
     clf = ZeroShotClassifier()
+    sentiment_analyzer = SentimentAnalyzer() if enable_advanced else None
+    
     rows = []
-    for _, row in df.iterrows():
+    for idx, row in df.iterrows():
         desc = str(row.get("description", ""))
-        res = clf.classify(
-            desc,
-            candidate_labels=labels or DEFAULT_LABELS,
-            hypothesis_template=hypothesis_template,
-            multi_label=True,
-        )
-        labels_out = res.get("labels", [])
-        scores = res.get("scores", [])
-        top_label = labels_out[0] if labels_out else None
-        top_score = scores[0] if scores else None
-        priority = infer_priority(desc, labels_out, scores)
+        
+        try:
+            # Classification
+            res = clf.classify(
+                desc,
+                candidate_labels=labels or DEFAULT_LABELS,
+                hypothesis_template=hypothesis_template,
+                multi_label=True,
+            )
+            labels_out = res.get("labels", [])
+            scores = res.get("scores", [])
+            top_label = labels_out[0] if labels_out else None
+            top_score = scores[0] if scores else None
+            
+            # Priority and Severity
+            priority = infer_priority(desc, labels_out, scores)
+            severity = estimate_severity(desc, top_label, top_score, priority)
+            
+            # Sentiment analysis
+            sentiment_data = {}
+            if sentiment_analyzer:
+                try:
+                    sentiment_result = sentiment_analyzer.analyze(desc)
+                    sentiment_data = {
+                        "sentiment": sentiment_result.get("sentiment", "NEUTRAL"),
+                        "is_urgent": sentiment_result.get("is_urgent", False),
+                        "is_frustrated": sentiment_result.get("is_frustrated", False),
+                    }
+                except Exception as e:
+                    logger.warning(f"Sentiment analysis failed for row {idx}: {e}")
+                    sentiment_data = {"sentiment": "UNKNOWN", "is_urgent": False, "is_frustrated": False}
+            
+            # Assignment suggestion
+            assignment = suggest_assignment(labels_out, scores, priority, severity)
 
-        # Build formatted outputs
-        def fmt_pairs(ls, ss, k=None):
-            pairs = list(zip(ls, ss))
-            if k is not None:
-                pairs = pairs[:k]
-            return ", ".join([f"{l} ({s:.2f})" for l, s in pairs])
+            # Build formatted outputs
+            def fmt_pairs(ls, ss, k=None):
+                pairs = list(zip(ls, ss))
+                if k is not None:
+                    pairs = pairs[:k]
+                return ", ".join([f"{l} ({s:.2f})" for l, s in pairs])
 
-        topk_str = fmt_pairs(labels_out, scores, k=topk)
-        above_thresh = [(l, s) for l, s in zip(labels_out, scores) if s >= threshold]
-        above_thresh_str = ", ".join([f"{l} ({s:.2f})" for l, s in above_thresh])
+            topk_str = fmt_pairs(labels_out, scores, k=topk)
+            above_thresh = [(l, s) for l, s in zip(labels_out, scores) if s >= threshold]
+            above_thresh_str = ", ".join([f"{l} ({s:.2f})" for l, s in above_thresh])
 
-        rows.append({
-            "id": row.get("id"),
-            "title": row.get("title"),
-            "description": desc,
-            "top_label": top_label,
-            "top_confidence": top_score,
-            "priority": priority,
-            "topk_labels": topk_str,
-            "labels_above_threshold": above_thresh_str,
-            "threshold": threshold,
-        })
+            rows.append({
+                "id": row.get("id"),
+                "title": row.get("title"),
+                "description": desc,
+                "top_label": top_label,
+                "top_confidence": top_score,
+                "priority": priority,
+                "severity": severity,
+                "assigned_team": assignment.get("primary_team", "Unassigned"),
+                "escalate_to": ", ".join(assignment.get("escalate_to", [])),
+                "sentiment": sentiment_data.get("sentiment", ""),
+                "is_urgent": sentiment_data.get("is_urgent", False),
+                "is_frustrated": sentiment_data.get("is_frustrated", False),
+                "topk_labels": topk_str,
+                "labels_above_threshold": above_thresh_str,
+                "threshold": threshold,
+            })
+            
+        except Exception as e:
+            logger.error(f"Error processing row {idx}: {e}")
+            rows.append({
+                "id": row.get("id"),
+                "title": row.get("title"),
+                "description": desc,
+                "top_label": "ERROR",
+                "top_confidence": 0.0,
+                "priority": "Unknown",
+                "severity": "Unknown",
+                "assigned_team": "Unassigned",
+                "escalate_to": "",
+                "sentiment": "ERROR",
+                "is_urgent": False,
+                "is_frustrated": False,
+                "topk_labels": "",
+                "labels_above_threshold": "",
+                "threshold": threshold,
+            })
+    
+    logger.info(f"Completed batch triage for {len(rows)} bugs")
     return pd.DataFrame(rows)
 
 
-def triage_records(df: pd.DataFrame, topk: int = 3, threshold: float = 0.5, labels: Optional[List[str]] = None, hypothesis_template: str = "This issue is related to {}.") -> list[dict]:
-    res_df = triage_dataframe(df, topk=topk, threshold=threshold, labels=labels, hypothesis_template=hypothesis_template)
+def triage_records(df: pd.DataFrame, topk: int = 3, threshold: float = 0.5, labels: Optional[List[str]] = None, hypothesis_template: str = "This issue is related to {}.", enable_advanced: bool = True) -> list[dict]:
+    res_df = triage_dataframe(df, topk=topk, threshold=threshold, labels=labels, hypothesis_template=hypothesis_template, enable_advanced=enable_advanced)
     records: list[dict] = []
     for _, r in res_df.iterrows():
         rec = r.to_dict()
@@ -75,19 +138,31 @@ def triage_records(df: pd.DataFrame, topk: int = 3, threshold: float = 0.5, labe
     return records
 
 
-def triage_file(input_path: str, output_path: str, topk: int = 3, threshold: float = 0.5, labels: Optional[List[str]] = None, fmt: str = "csv", hypothesis_template: str = "This issue is related to {}.") -> None:
-    df = pd.read_csv(input_path)
+def triage_file(input_path: str, output_path: str, topk: int = 3, threshold: float = 0.5, labels: Optional[List[str]] = None, fmt: str = "csv", hypothesis_template: str = "This issue is related to {}.", enable_advanced: bool = True) -> None:
+    """Triage bugs from CSV file and save results."""
+    logger.info(f"Reading input from: {input_path}")
+    
+    try:
+        df = pd.read_csv(input_path)
+        logger.info(f"Loaded {len(df)} rows from CSV")
+    except Exception as e:
+        logger.error(f"Failed to read input file: {e}")
+        raise
+    
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    
     if fmt == "json":
-        records = triage_records(df, topk=topk, threshold=threshold, labels=labels, hypothesis_template=hypothesis_template)
+        records = triage_records(df, topk=topk, threshold=threshold, labels=labels, hypothesis_template=hypothesis_template, enable_advanced=enable_advanced)
         with open(output_path, "w", encoding="utf-8") as f:
             for rec in records:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        print(f"Wrote triaged JSONL to: {output_path}")
+        logger.info(f"Wrote triaged JSONL to: {output_path}")
+        print(f"✅ Wrote triaged JSONL to: {output_path}")
     else:
-        result = triage_dataframe(df, topk=topk, threshold=threshold, labels=labels, hypothesis_template=hypothesis_template)
+        result = triage_dataframe(df, topk=topk, threshold=threshold, labels=labels, hypothesis_template=hypothesis_template, enable_advanced=enable_advanced)
         result.to_csv(output_path, index=False)
-        print(f"Wrote triaged results to: {output_path}")
+        logger.info(f"Wrote triaged CSV to: {output_path}")
+        print(f"✅ Wrote triaged results to: {output_path}")
 
 
 if __name__ == "__main__":

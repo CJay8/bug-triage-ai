@@ -1,0 +1,16 @@
+# Docker ignore file
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.git/
+.gitignore
+*.md
+tests/
+.pytest_cache/
+logs/
+*.log
+.DS_Store
+data/triaged_*.csv
+data/triaged_*.jsonl

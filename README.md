@@ -1,42 +1,90 @@
-## 🐛 AI Bug Triage Classifier
-**A working prototype of an AI system that automatically categorizes bug reports using Natural Language Processing (NLP)**
+## 🐛 AI Bug Triage Classifier Pro
+**Production-ready AI system that automatically categorizes, prioritizes, and assigns bug reports using advanced NLP**
 
 ### 🎯 Project Overview
-This tool demonstrates practical application of AI/ML for software engineering workflows. It automatically analyzes bug descriptions and predicts their appropriate categories (UI/UX, Backend, Security, etc.) using zero-shot classification, helping engineering teams triage issues faster and more consistently.
+This tool provides enterprise-grade AI/ML capabilities for software engineering workflows. It automatically analyzes bug descriptions and delivers:
+- **Category predictions** (UI/UX, Backend, Security, etc.)
+- **Priority & Severity assessment** (High/Medium/Low, Critical/Major/Minor)
+- **Duplicate detection** (finds similar existing bugs)
+- **Sentiment analysis** (detects urgency and user frustration)
+- **Team assignment suggestions** (automated routing)
+- **Batch processing** (CSV upload and export)
+- **Analytics dashboard** (visualizations and metrics)
 
-### 🚀 Live Demo
-The application is built with Streamlit and can be run locally. Users can input bug descriptions and receive instant AI-powered categorization with confidence scores and priority recommendations.
+### ✨ New Features
 
-- Quick start:
-  - Paste a bug description
-  - Select candidate categories (or use defaults)
-  - Get category predictions, confidence scores, and priority suggestions
+#### 🔍 Advanced Analysis
+- **Duplicate Detection**: Semantic similarity search finds related bugs (powered by sentence transformers)
+- **Severity Classification**: Separate from priority - assesses actual impact (Critical/Major/Minor)
+- **Sentiment Analysis**: Detects urgent tone, frustration, or anger in bug reports
+- **Team Assignment**: Suggests primary team, secondary teams, and escalation paths
+
+#### 📊 Enhanced UI
+- **Three Modes**: Single bug classification, batch upload, analytics dashboard
+- **Interactive Visualizations**: Charts for category distribution, priority breakdown, confidence scores
+- **Batch Upload**: CSV upload interface with downloadable results
+- **Classification History**: Tracks all classifications with search and export
+
+#### 🏗️ Production Features
+- **Structured Logging**: JSON-formatted logs with configurable levels
+- **Error Handling**: Graceful degradation and detailed error tracking
+- **Docker Support**: Multi-stage build with health checks and non-root user
+- **Configuration Management**: Environment-based settings via config.py
+
+### 🚀 Quick Start
+The application is built with Streamlit and can be run locally:
+
+```bash
+# Install dependencies
+pip install -r requirements.txt
+
+# Run the web app
+streamlit run app.py
+```
+
+Then open http://localhost:8501 and:
+- Choose **Single Bug** mode to analyze one bug at a time
+- Choose **Batch Upload** to process CSV files
+- Choose **Analytics Dashboard** to view classification statistics
 
 ### 🛠️ Technologies Used
 - **Python 3.9+** — Core programming language
 - **Streamlit** — Interactive web application framework
-- **Hugging Face Transformers** — Pre-trained NLP models (Facebook BART-large-MNLI)
+- **Hugging Face Transformers** — Pre-trained NLP models (BART-large-MNLI, DistilBERT)
+- **Sentence Transformers** — Semantic similarity and embeddings (all-MiniLM-L6-v2)
 - **PyTorch** — Machine learning framework
-- **Pandas** — Data manipulation library
+- **Pandas** — Data manipulation and analysis
+- **Plotly** — Interactive visualizations and charts
+- **NumPy** — Numerical computing
 
 ### 📁 Project Structure
-A typical layout for this project:
 
 ```
 bug-ai/
-├─ app.py                     # Streamlit UI: input, inference, display
+├─ app.py                     # Enhanced Streamlit UI with 3 modes
+├─ batch_triage.py            # CLI for batch processing with new features
+├─ config.py                  # Configuration management
 ├─ src/
 │  ├─ classifier.py           # Zero-shot classification wrapper
 │  ├─ categories.py           # Default labels + priority rules
+│  ├─ severity.py             # Severity estimation (Critical/Major/Minor)
+│  ├─ sentiment.py            # Sentiment & urgency analysis
+│  ├─ similarity.py           # Duplicate detection via embeddings
+│  ├─ assignment.py           # Team assignment suggestions
+│  ├─ logging_config.py       # Structured logging setup
 │  └─ utils.py                # Helpers: normalization, formatting
 ├─ data/
-│  └─ samples.csv             # Optional demo data
+│  ├─ samples.csv             # Sample bug data
+│  └─ labels.txt              # Custom label definitions
 ├─ tests/
-│  └─ test_classifier.py      # Basic unit tests
+│  ├─ test_batch.py           # Batch processing tests
+│  ├─ test_priority.py        # Priority heuristics tests
+│  ├─ test_json_output.py     # JSON output tests
+│  └─ test_new_features.py    # Tests for new features
 ├─ requirements.txt           # Python dependencies
-├─ README.md                  # Documentation (this file)
-└─ .streamlit/
-   └─ config.toml             # Optional Streamlit config
+├─ Dockerfile                 # Production-ready Docker image
+├─ .dockerignore              # Docker build exclusions
+└─ README.md                  # This file
 ```
 
 ---
